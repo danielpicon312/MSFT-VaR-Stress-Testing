@@ -91,13 +91,13 @@ hist_95_count = rolled_data["Exc Historical 95%"].sum()
 hist_99_count = rolled_data["Exc Historical 99%"].sum()
 
 test_days = len(rolled_data)
-expected_05 = test_days*alpha_05
-expected_01 = test_days*alpha_01
+expected_05 = round(test_days*alpha_05, 2)
+expected_01 = round(test_days*alpha_01, 2)
 
 print(f'Number of test days: {test_days}')
-print(f'Backtest period: {rolled_data.index[0].date()} - {rolled_data.index[test_days-1].date()}\n')
-print(rolled_data.head())
-print("\n",rolled_data.loc['2020-03'],"\n")
+print(f'Backtest period: {rolled_data.index[0].date()} - {rolled_data.index[test_days-1].date()}')
+#print(rolled_data.head())
+#print("\n",rolled_data.loc['2020-03'],"\n")
 
 # kupiec test
 def kupiec_test(test_days, exceptions, p):
@@ -113,7 +113,7 @@ def kupiec_test(test_days, exceptions, p):
     elif p_value < p:
         result = "Fail"
 
-    return lr, p_value, result
+    return round(lr,2), p_value, result
 
 param_95_lr, param_95_p, result_param_95 = kupiec_test(test_days, param_95_count, 0.05)
 param_99_lr, param_99_p, result_param_99 = kupiec_test(test_days, param_99_count, 0.01)
@@ -131,6 +131,8 @@ backtest_summary = pd.DataFrame([
     {"Method": "Parametric", "Confidence": "99%", "Expected": expected_01, "Actual": param_99_count, "Rate": param_99_count/len(rolled_data), "LR Statistic": param_99_lr, "p-value": format_p(param_99_p), "Result": result_param_99},
     {"Method": "Historical", "Confidence": "95%", "Expected": expected_05, "Actual": hist_95_count, "Rate": hist_95_count/len(rolled_data), "LR Statistic": hist_95_lr, "p-value": format_p(hist_95_p), "Result": result_hist_95},
     {"Method": "Historical", "Confidence": "99%", "Expected": expected_01, "Actual": hist_99_count, "Rate": hist_99_count/len(rolled_data), "LR Statistic": hist_99_lr, "p-value": format_p(hist_99_p), "Result": result_hist_99}
-]).to_string(index=False)
+])
 
-print("\n",backtest_summary,"\n")
+backtest_summary["Rate"] = (backtest_summary["Rate"]*100).map("{:.2f}%".format)
+
+print("\n",backtest_summary.to_string(index=False),"\n")
