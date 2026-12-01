@@ -134,5 +134,43 @@ backtest_summary = pd.DataFrame([
 ])
 
 backtest_summary["Rate"] = (backtest_summary["Rate"]*100).map("{:.2f}%".format)
-
 print("\n",backtest_summary.to_string(index=False),"\n")
+
+# stress testing
+sorted_returns = rolled_data["Daily Return"].nsmallest(10)
+smallest_param_99 = rolled_data["Parametric 99%"].loc[sorted_returns.index]
+
+smallest_returns = pd.DataFrame({
+    "Parametric 99%": smallest_param_99,
+    "Return": sorted_returns,
+    "No. of times Larger": -(sorted_returns/smallest_param_99),
+    "Actual Loss": msft_holdings * sorted_returns
+})
+
+smallest_returns["No. of times Larger"] = smallest_returns["No. of times Larger"].map("{:.2f}x".format)
+smallest_returns["Parametric 99%"] = (smallest_returns["Parametric 99%"]*100).map("{:.2f}%".format)
+smallest_returns["Return"] = (smallest_returns["Return"]*100).map("{:.2f}%".format)
+smallest_returns["Actual Loss"] = (-smallest_returns["Actual Loss"]).map("${:,.0f}".format)
+
+print("\n",smallest_returns,"\n")
+
+# maximum drawdown
+highest_close = prices_df['close'].cummax()
+drawdown = (prices_df['close']/highest_close) - 1
+maximum_drawdown = drawdown.min()
+
+trough_date = drawdown.idxmin()
+peak_date = prices_df['close'].loc[:trough_date].idxmax()
+
+peak_price = prices_df.loc[peak_date, 'close']
+recovery_candidates = prices_df.loc[prices_df.index > trough_date]
+recovered = recovery_candidates[recovery_candidates['close'] >= peak_price]
+
+recovery_date = recovered.index[0] if not recovered.empty else pd.NaT
+
+print(f'Max Drawdown: {maximum_drawdown:.2%}\n')
+print(f'Peak Date: {peak_date.date()}')
+print(f'Trough Date: {trough_date.date()}')
+print(f'Recovery Date: {recovery_date.date()}\n')
+print(f'Trading Days from Peak to Trough: {len(prices_df.loc[peak_date: trough_date])}')
+print(f'Trading Days from Peak to Recovery: {len(prices_df.loc[peak_date: recovery_date])}\n')
