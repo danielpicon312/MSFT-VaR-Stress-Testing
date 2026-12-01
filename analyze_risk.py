@@ -76,11 +76,61 @@ rolled_data = pd.DataFrame({
     "Daily Return": daily_returns,
     "Parametric 95%": pv05_rolling,
     "Parametric 99%": pv01_rolling,
-    "Historic 95%": hv05_rolling,
-    "Historic 99%": hv01_rolling
+    "Historical 95%": hv05_rolling,
+    "Historical 99%": hv01_rolling
 }).dropna()
 
-print(f'Number of test days: {len(rolled_data)}')
-print(f'Backtest period: {rolled_data.index[0].date()} - {rolled_data.index[len(rolled_data)-1].date()}\n')
+rolled_data["Exc Parametric 95%"] = rolled_data["Daily Return"] < -rolled_data["Parametric 95%"]
+rolled_data["Exc Parametric 99%"] = rolled_data["Daily Return"] < -rolled_data["Parametric 99%"]
+param_95_count = rolled_data["Exc Parametric 95%"].sum()
+param_99_count = rolled_data["Exc Parametric 99%"].sum()
+
+rolled_data["Exc Historical 95%"] = rolled_data["Daily Return"] < -rolled_data["Historical 95%"]
+rolled_data["Exc Historical 99%"] = rolled_data["Daily Return"] < -rolled_data["Historical 99%"]
+hist_95_count = rolled_data["Exc Historical 95%"].sum()
+hist_99_count = rolled_data["Exc Historical 99%"].sum()
+
+test_days = len(rolled_data)
+expected_05 = test_days*alpha_05
+expected_01 = test_days*alpha_01
+
+print(f'Number of test days: {test_days}')
+print(f'Backtest period: {rolled_data.index[0].date()} - {rolled_data.index[test_days-1].date()}\n')
 print(rolled_data.head())
 print("\n",rolled_data.loc['2020-03'],"\n")
+
+# kupiec test
+def kupiec_test(test_days, exceptions, p):
+    observed_rate = exceptions/test_days
+    a = (test_days - exceptions) * np.log(1 - p) + exceptions * np.log(p)
+    b = (test_days - exceptions) * np.log(1 - observed_rate) + exceptions * np.log(observed_rate)
+    lr = -2 * (a - b)
+    p_value = round(stats.chi2.sf(lr, 1), 4)
+
+    result_bool = None
+    if p_value > p:
+        result_bool = True
+    elif p_value < p:
+        result_bool = False
+
+    return lr, p_value, result_bool
+
+param_95_lr, param_95_p, result_bool_param_95 = kupiec_test(test_days, param_95_count, 0.05)
+param_99_lr, param_99_p, result_bool_param_99 = kupiec_test(test_days, param_99_count, 0.01)
+
+hist_95_lr, hist_95_p, result_bool_hist_95 = kupiec_test(test_days, hist_95_count, 0.05)
+hist_99_lr, hist_99_p, result_bool_hist_99 = kupiec_test(test_days, hist_99_count, 0.01)
+
+def format_p(p_value):
+    if p_value < 0.0001:
+        return "<0.0001"
+    return f"{p_value:.4f}"
+
+backtest_summary = pd.DataFrame([
+    {"Method": "Parametric", "Confidence": "95%", "Expected": expected_05, "Actual": param_95_count, "Rate": param_95_count/len(rolled_data), "LR Statistic": param_95_lr, "p-value": format_p(param_95_p), "Result": result_bool_param_95},
+    {"Method": "Parametric", "Confidence": "99%", "Expected": expected_01, "Actual": param_99_count, "Rate": param_99_count/len(rolled_data), "LR Statistic": param_99_lr, "p-value": format_p(param_99_p), "Result": result_bool_param_99},
+    {"Method": "Historical", "Confidence": "95%", "Expected": expected_05, "Actual": hist_95_count, "Rate": hist_95_count/len(rolled_data), "LR Statistic": hist_95_lr, "p-value": format_p(hist_95_p), "Result": result_bool_hist_95},
+    {"Method": "Historical", "Confidence": "99%", "Expected": expected_01, "Actual": hist_99_count, "Rate": hist_99_count/len(rolled_data), "LR Statistic": hist_99_lr, "p-value": format_p(hist_99_p), "Result": result_bool_hist_99}
+]).to_string(index=False)
+
+print("\n",backtest_summary,"\n")

@@ -2,7 +2,7 @@
 
 A Python and SQLite pipeline that estimates the one-day market risk of a position in Microsoft (MSFT) stock. Value at Risk (VaR) is calculated with a parametric (normal) model and with historical simulation, and the two are compared to show where the normal assumption breaks down.
 
-*Status: in progress. The data pipeline, VaR estimates and rolling VaR series are complete; exception testing and stress testing are under way.*
+*Status: in progress. The data pipeline, VaR estimates and backtest are complete; stress testing and charts are under way.*
 
 ## Results
 
@@ -75,7 +75,16 @@ Returns are negative for losses; VaR is reported as a positive loss.
 
 To test whether each model would have held up in practice, VaR is re-estimated every day from the previous 250 trading days of returns only. Each estimate is shifted forward one day, so no forecast uses information from the day it is tested against. The backtest covers 2,742 trading days, from December 31, 2015 to November 25, 2026.
 
-A day is counted as an exception when the actual return is below −VaR. At 95% confidence, exceptions are expected on about 5% of days (≈137); at 99%, on about 1% (≈27). The Kupiec proportion-of-failures test will be used to check whether the observed exception rates are statistically consistent with these targets.
+A day is counted as an exception when the actual return is below −VaR. At 95% confidence, exceptions are expected on about 5% of days (≈137); at 99%, on about 1% (≈27). The Kupiec proportion-of-failures test checks whether each observed exception rate is statistically consistent with its target (χ² with 1 degree of freedom; critical value 3.84 at the 5% level).
+
+| Method | Confidence | Expected | Actual | Rate | LR Statistic | p-value | Result |
+|---|---|---|---|---|---|---|---|
+| Parametric | 95% | 137.10 | 149 | 5.43% | 1.06 | 0.3035 | Pass |
+| Parametric | 99% | 27.42 | 58 | 2.12% | 26.09 | <0.0001 | Fail |
+| Historical | 95% | 137.10 | 157 | 5.73% | 2.91 | 0.0880 | Pass |
+| Historical | 99% | 27.42 | 45 | 1.64% | 9.54 | 0.0020 | Fail |
+
+Both models are reliable at 95% confidence. At 99%, both fail: parametric VaR was breached on 2.1% of days instead of 1%, and historical VaR on 1.6%. The normal model's failure is the more severe, consistent with the fat tails in MSFT's returns. Historical simulation also falls short because a 250-day window contains only two or three observations in the worst 1% of days, which makes its estimate of the extreme tail unstable.
 
 ### Early observation: March 2020
 
@@ -93,7 +102,6 @@ Because every day in the window carries equal weight, the estimate was lowest ju
 
 ## Next Steps
 
-- Exception counts and the Kupiec proportion-of-failures test for both methods
 - Stress testing: worst single days, maximum drawdown, and selected periods (August 2015, Q4 2018, March 2020, 2022)
 - Charts: return distribution with VaR thresholds, rolling volatility, backtest exceptions
 - Expected Shortfall and EWMA volatility
@@ -104,6 +112,7 @@ Because every day in the window carries equal weight, the estimate was lowest ju
 - Parametric VaR assumes normal returns, which the kurtosis result shows does not hold in the tails.
 - Historical VaR assumes the past ~12 years are representative of future risk.
 - Both methods assume constant volatility, although volatility clusters in practice.
+- The Kupiec test checks how many exceptions occur, not when. Exceptions clustered in periods such as March 2020, which a test of independence (such as Christoffersen's) would assess.
 - The sample begins in 2015 and does not include the 2008 financial crisis.
 
 ## Usage
