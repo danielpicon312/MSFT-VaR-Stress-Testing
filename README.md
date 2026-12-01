@@ -10,7 +10,7 @@ A Python and SQLite pipeline that estimates the one-day market risk of a positio
 
 | Confidence | Parametric (normal) | Historical |
 |---|---|---|
-| 95% | 2.76% ($2,762.24) | 2.66% ($2,658.67) |
+| 95% | 2.76% ($2,762.24) | 2.66% ($2,658.69) |
 | 99% | 3.95% ($3,947.81) | 4.25% ($4,247.61) |
 
 At 95% confidence the two methods are closely aligned. At 99%, the parametric estimate is about 7% lower than the historical estimate, meaning the normal model understates the size of extreme daily losses.
@@ -33,7 +33,7 @@ Interpretation: on roughly 95% of trading days, the loss on a $100,000 position 
 download_data.py  →  msft_daily.csv  →  ingest.py  →  risk.db  →  analyze_risk.py
 ```
 
-`download_data.py` retrieves daily MSFT prices from Yahoo Finance and saves a fixed snapshot, so results remain reproducible.
+`download_data.py` retrieves daily MSFT prices from Yahoo Finance and saves a fixed snapshot, so results remain reproducible. The published results use data through November 25, 2026; changing the end date (or the ticker) and re-running the pipeline produces the same analysis on current data.
 
 `ingest.py` cleans the data and loads it into SQLite through a staging table. The target table enforces a primary key on date, NOT NULL on every column, and CHECK constraints that reject non-positive prices and internally inconsistent rows (for example, a high below the close). The script reports the number of rejected rows and lists them for review.
 
@@ -44,16 +44,16 @@ download_data.py  →  msft_daily.csv  →  ingest.py  →  risk.db  →  analyz
 | | |
 |---|---|
 | Source | Yahoo Finance (yfinance) |
-| Period | January 2, 2015 – November 24, 2026 |
-| Observations | 2,992 trading days |
+| Period | January 2, 2015 – November 25, 2026 |
+| Observations | 2,993 trading days |
 | Adjustment | Split- and dividend-adjusted |
-| Retrieved | November 24, 2026 |
+| Retrieved | November 26, 2026 |
 
 ### Validation note
 
 The initial load rejected one row (May 30, 2017). On review, the row was valid: MSFT closed at its daily high, but dividend adjustment produced a floating-point difference of 1e-14, leaving the adjusted close marginally above the adjusted high and failing the `high >= close` constraint.
 
-Excluding a valid trading day would have combined two days of returns into one, so a tolerance of 0.000001 was added to the price-consistency checks. Invalid prices are still rejected, and all 2,992 rows now load.
+Excluding a valid trading day would have combined two days of returns into one, so a tolerance of 0.000001 was added to the price-consistency checks. Invalid prices are still rejected, and all rows now load.
 
 ## Methodology
 
@@ -73,7 +73,7 @@ Returns are negative for losses; VaR is reported as a positive loss.
 
 ## Backtesting
 
-To test whether each model would have held up in practice, VaR is re-estimated every day from the previous 250 trading days of returns only. Each estimate is shifted forward one day, so no forecast uses information from the day it is tested against. The backtest covers 2,741 trading days, from December 31, 2015 to November 24, 2026.
+To test whether each model would have held up in practice, VaR is re-estimated every day from the previous 250 trading days of returns only. Each estimate is shifted forward one day, so no forecast uses information from the day it is tested against. The backtest covers 2,742 trading days, from December 31, 2015 to November 25, 2026.
 
 A day is counted as an exception when the actual return is below −VaR. At 95% confidence, exceptions are expected on about 5% of days (≈137); at 99%, on about 1% (≈27). The Kupiec proportion-of-failures test will be used to check whether the observed exception rates are statistically consistent with these targets.
 
