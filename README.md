@@ -2,7 +2,7 @@
 
 A Python and SQLite pipeline that estimates the one-day market risk of a position in Microsoft (MSFT) stock. Value at Risk (VaR) is calculated with a parametric (normal) model and with historical simulation, and the two are compared to show where the normal assumption breaks down.
 
-*Status: in progress. The data pipeline, VaR estimates and backtest are complete; stress testing and charts are under way.*
+*Status: in progress. The data pipeline, VaR estimates, backtest and stress tests are complete; charts are under way.*
 
 ## Results
 
@@ -37,7 +37,7 @@ download_data.py  →  msft_daily.csv  →  ingest.py  →  risk.db  →  analyz
 
 `ingest.py` cleans the data and loads it into SQLite through a staging table. The target table enforces a primary key on date, NOT NULL on every column, and CHECK constraints that reject non-positive prices and internally inconsistent rows (for example, a high below the close). The script reports the number of rejected rows and lists them for review.
 
-`analyze_risk.py` reads the validated prices and computes returns, volatility, VaR, distribution statistics and rolling VaR for backtesting.
+`analyze_risk.py` reads the validated prices and computes returns, volatility, VaR, distribution statistics, the rolling VaR backtest and historical stress tests.
 
 ## Data
 
@@ -100,9 +100,46 @@ The rolling estimates show how slowly a 250-day window reacts to a sudden shock.
 
 Because every day in the window carries equal weight, the estimate was lowest just before the crash and highest just after it. This lag is a known weakness of equally weighted rolling VaR and motivates an EWMA volatility model, which places more weight on recent returns.
 
+## Stress Testing
+
+The backtest measures how often VaR is breached. Stress testing measures how large the losses actually were, using historical prices directly rather than a model.
+
+### Worst single days
+
+| Date | Return | Parametric 99% VaR | Loss ÷ VaR | Loss on $100,000 |
+|---|---|---|---|---|
+| 2020-03-16 | −14.74% | 4.38% | 3.36x | $14,739 |
+| 2026-01-29 | −9.99% | 3.50% | 2.86x | $9,993 |
+| 2020-03-12 | −9.48% | 3.64% | 2.61x | $9,484 |
+| 2022-10-26 | −7.72% | 4.79% | 1.61x | $7,716 |
+| 2016-04-22 | −7.17% | 3.75% | 1.91x | $7,171 |
+| 2020-02-27 | −7.05% | 2.75% | 2.56x | $7,046 |
+| 2020-03-09 | −6.78% | 3.27% | 2.07x | $6,777 |
+| 2020-09-03 | −6.19% | 5.80% | 1.07x | $6,195 |
+| 2025-01-30 | −6.18% | 3.00% | 2.06x | $6,181 |
+| 2024-10-31 | −6.05% | 2.64% | 2.29x | $6,053 |
+
+All ten of the worst days breached the 99% VaR, most by a factor of two to three. VaR marks where the tail begins, not how deep it goes, which is the gap Expected Shortfall is designed to fill. Five of the ten (April 22, 2016; October 26, 2022; October 31, 2024; January 30, 2025; and January 29, 2026) were the trading day after Microsoft reported quarterly earnings. Half of the worst losses were therefore company-specific events rather than market-wide crashes, a form of event risk that a model built on past volatility cannot anticipate and that diversification would reduce.
+
+### Maximum drawdown
+
+The largest peak-to-trough decline was **−37.15%**, from November 19, 2021 to November 3, 2022 (241 trading days). The price recovered to its previous peak on June 15, 2023, 394 trading days after the peak. On a $100,000 position, the loss at the trough was $37,149.
+
+### Crisis periods
+
+| Period | Dates | Total return | Loss on $100,000 | Worst day | Max drawdown | 99% VaR exceptions |
+|---|---|---|---|---|---|---|
+| China selloff | Aug 10 – Aug 25, 2015 | −13.93% | −$13,930 | −5.67% (Aug 21) | −14.39% | N/A* |
+| Q4 2018 selloff | Oct 1 – Dec 24, 2018 | −18.23% | −$18,228 | −5.43% (Oct 10) | −18.23% | 4 |
+| COVID crash | Feb 19 – Mar 23, 2020 | −27.39% | −$27,392 | −14.74% (Mar 16) | −27.69% | 8 |
+| 2022 rate hikes | Nov 19, 2021 – Nov 3, 2022 | −37.15% | −$37,149 | −7.72% (Oct 26) | −37.15% | 17 |
+
+*\*Before the backtest period begins.*
+
+The sharpest crash and the largest loss came from different events. The COVID crash produced the worst single days and broke 99% VaR on 8 of roughly two dozen trading days, while the 2022 decline lost more in total but built up gradually over almost a year, with most days staying within VaR. Daily VaR can therefore appear adequate while losses accumulate, which is why drawdown needs to be monitored alongside it.
+
 ## Next Steps
 
-- Stress testing: worst single days, maximum drawdown, and selected periods (August 2015, Q4 2018, March 2020, 2022)
 - Charts: return distribution with VaR thresholds, rolling volatility, backtest exceptions
 - Expected Shortfall and EWMA volatility
 

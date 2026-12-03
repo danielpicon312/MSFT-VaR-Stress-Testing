@@ -174,3 +174,30 @@ print(f'Trough Date: {trough_date.date()}')
 print(f'Recovery Date: {recovery_date.date()}\n')
 print(f'Trading Days from Peak to Trough: {len(prices_df.loc[peak_date: trough_date])}')
 print(f'Trading Days from Peak to Recovery: {len(prices_df.loc[peak_date: recovery_date])}\n')
+
+def crisis_period(name, start, end):
+    crisis_drawdown = (prices_df['close'].loc[start:end]/prices_df['close'].loc[start:end].cummax()) - 1
+    total_return = (prices_df['close'].loc[start:end].iloc[-1]/prices_df['close'].loc[start:end].iloc[0]) - 1
+    dollar_impact = total_return * msft_holdings
+    return {'Period': name, 'Total Return': total_return, 'Dollar Impact': dollar_impact, 'Worst Day': daily_returns.loc[start:end].idxmin(), 'Returns on worst day': daily_returns.loc[start:end].min(), 'Max Drawdown': crisis_drawdown.min(), 'VaR Exceptions': rolled_data["Exc Parametric 99%"].loc[start:end].sum()}
+
+periods = [
+    ("China Selloff",   "2015-08-10", "2015-08-25"),
+    ("Q4 2018 Selloff", "2018-10-01", "2018-12-24"),
+    ("COVID Crash",     "2020-02-19", "2020-03-23"),
+    ("2022 Rate Hikes", "2021-11-19", "2022-11-03"),
+]
+
+results = []
+for name, start, end in periods:
+    results.append(crisis_period(name, start, end))
+
+crisis_summary = pd.DataFrame(results)
+
+crisis_summary['Total Return'] = (crisis_summary['Total Return']*100).map("{:.2f}%".format)
+crisis_summary['Dollar Impact'] = np.where(crisis_summary['Dollar Impact'] < 0, crisis_summary['Dollar Impact'].abs().map("-${:,.0f}".format), crisis_summary['Dollar Impact'].map("${:,.0f}".format))
+crisis_summary['Returns on worst day'] = (crisis_summary['Returns on worst day']*100).map("{:.2f}%".format)
+crisis_summary['Max Drawdown'] = (crisis_summary['Max Drawdown']*100).map("{:.2f}%".format)
+crisis_summary['VaR Exceptions'] = np.where(crisis_summary['VaR Exceptions'] <= 0, "N/A", crisis_summary['VaR Exceptions'].map("{:.0f}".format))
+
+print(crisis_summary.to_string(index=False))
