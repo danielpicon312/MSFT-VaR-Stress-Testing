@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
 from scipy import stats
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -201,3 +202,77 @@ crisis_summary['Max Drawdown'] = (crisis_summary['Max Drawdown']*100).map("{:.2f
 crisis_summary['VaR Exceptions'] = np.where(crisis_summary['VaR Exceptions'] <= 0, "N/A", crisis_summary['VaR Exceptions'].map("{:.0f}".format))
 
 print(crisis_summary.to_string(index=False))
+
+plt.figure(figsize=(10,5))
+
+plt.hist(daily_returns, bins=100, density=True, color='gray', edgecolor='white', alpha=0.6)
+
+plt.axvline(-p_var_05, color='blue', linestyle='--', label='Parametric 95% VaR')
+plt.axvline(-p_var_01, color='blue', linestyle=':',  label='Parametric 99% VaR')
+plt.axvline(-h_var_95, color='red',    linestyle='--', label='Historical 95% VaR')
+plt.axvline(-h_var_99, color='red',    linestyle=':',  label='Historical 99% VaR')
+
+x = np.linspace(daily_returns.min(), daily_returns.max(), 500)
+y = stats.norm.pdf(x, mean_return, daily_vol)
+
+plt.plot(x, y, color='black', linewidth=1.5, label='Normal distribution')
+
+plt.yscale('log')
+
+plt.title("MSFT daily returns have fatter tails than a normal distribution")
+plt.xlabel("Daily return")
+plt.ylabel("Density (log scale)")
+plt.legend(loc='upper left')
+plt.ylim(bottom=0.05)
+
+plt.gca().xaxis.set_major_formatter(PercentFormatter(1.0))
+
+plt.tight_layout()
+plt.savefig(BASE_DIR / "outputs" / "return_distribution.png", dpi=150, bbox_inches="tight")
+plt.close()
+
+fig, ax = plt.subplots(figsize=(12, 5))
+
+ax.plot(rolled_data.index, rolled_data["Daily Return"], color="#d9d9d9", linewidth=0.6, label="Daily return")
+ax.plot(rolled_data.index, -rolled_data["Parametric 99%"], color="blue", linewidth=1.2, label="Parametric 99% VaR")
+ax.plot(rolled_data.index, -rolled_data["Historical 99%"], color="red", linewidth=1.2, label="Historical 99% VaR")
+
+# Days where the loss was bigger than the parametric 99% VaR
+exceptions = rolled_data[rolled_data["Exc Parametric 99%"]]
+ax.scatter(exceptions.index, exceptions["Daily Return"], color="crimson", s=14, zorder=3, label=f"Parametric 99% exceptions ({len(exceptions)})")
+
+ax.axhline(0, color="black", linewidth=0.5)
+ax.set_title("99% VaR breaches cluster in market stress, and VaR rises only after the shock")
+ax.set_xlabel("Date")
+ax.set_ylabel("Daily return")
+ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+ax.legend(loc="upper left")
+
+plt.tight_layout()
+plt.savefig(BASE_DIR / "outputs" / "var_backtest.png", dpi=150, bbox_inches="tight")
+plt.close()
+
+fig, ax = plt.subplots(figsize=(12, 5))
+
+ax.fill_between(drawdown.index, drawdown, 0, color="firebrick", alpha=0.4)
+ax.plot(drawdown.index, drawdown, color="firebrick", linewidth=0.8)
+
+# Shade the two periods compared in the stress tests
+ax.axvspan(pd.Timestamp("2020-02-19"), pd.Timestamp("2020-03-23"),
+           color="gray", alpha=0.25, label="COVID crash")
+ax.axvspan(pd.Timestamp("2021-11-19"), pd.Timestamp("2022-11-03"),
+           color="orange", alpha=0.15, label="2022 rate hikes")
+
+# Mark the maximum drawdown
+ax.scatter([trough_date], [maximum_drawdown], color="black", zorder=3)
+ax.annotate(f"Max drawdown {maximum_drawdown:.2%}\n({trough_date.date()})", xy=(trough_date, maximum_drawdown), xytext=(-170, 10), textcoords="offset points", arrowprops=dict(arrowstyle="->", color="black"))
+
+ax.set_title("MSFT's deepest decline came gradually in 2022, not in the 2020 crash")
+ax.set_xlabel("Date")
+ax.set_ylabel("Drawdown from previous peak")
+ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+ax.legend(loc="lower left")
+
+plt.tight_layout()
+plt.savefig(BASE_DIR / "outputs" / "drawdown.png", dpi=150, bbox_inches="tight")
+plt.close()

@@ -2,8 +2,6 @@
 
 A Python and SQLite pipeline that estimates the one-day market risk of a position in Microsoft (MSFT) stock. Value at Risk (VaR) is calculated with a parametric (normal) model and with historical simulation, and the two are compared to show where the normal assumption breaks down.
 
-*Status: in progress. The data pipeline, VaR estimates, backtest and stress tests are complete; charts are under way.*
-
 ## Results
 
 1-day VaR on a hypothetical $100,000 MSFT position:
@@ -24,6 +22,10 @@ This is consistent with the distribution of returns. MSFT's daily returns have a
 | Annualized volatility | 27.62% |
 | Excess kurtosis | 8.90 |
 | Skewness | 0.33 |
+
+![Distribution of daily returns with VaR thresholds](outputs/return_distribution.png)
+
+*Log-scale histogram of daily returns. The normal curve falls away by about ±6%, yet MSFT had several days beyond ±9%. These heavy tails are why parametric VaR understates 99% risk.*
 
 Interpretation: on roughly 95% of trading days, the loss on a $100,000 position is not expected to exceed about $2,700. On approximately 1 day in 20, the loss will be larger.
 
@@ -100,6 +102,10 @@ The rolling estimates show how slowly a 250-day window reacts to a sudden shock.
 
 Because every day in the window carries equal weight, the estimate was lowest just before the crash and highest just after it. This lag is a known weakness of equally weighted rolling VaR and motivates an EWMA volatility model, which places more weight on recent returns.
 
+![Daily returns against rolling 99% VaR, with exceptions marked](outputs/var_backtest.png)
+
+*Daily returns against rolling 99% VaR. Exceptions cluster in early 2020 and in 2021–2022 rather than spreading evenly. Historical VaR also shows a "ghost effect": it stays elevated for exactly one year after March 2020, then jumps back when the crash days leave the 250-day window, although nothing changed in the market that day.*
+
 ## Stress Testing
 
 The backtest measures how often VaR is breached. Stress testing measures how large the losses actually were, using historical prices directly rather than a model.
@@ -125,6 +131,10 @@ All ten of the worst days breached the 99% VaR, most by a factor of two to three
 
 The largest peak-to-trough decline was **−37.15%**, from November 19, 2021 to November 3, 2022 (241 trading days). The price recovered to its previous peak on June 15, 2023, 394 trading days after the peak. On a $100,000 position, the loss at the trough was $37,149.
 
+![Drawdown from previous peak over time](outputs/drawdown.png)
+
+*The COVID crash was deep but brief, recovering within months. The 2022 decline was deeper and lasted almost a year.*
+
 ### Crisis periods
 
 | Period | Dates | Total return | Loss on $100,000 | Worst day | Max drawdown | 99% VaR exceptions |
@@ -138,10 +148,12 @@ The largest peak-to-trough decline was **−37.15%**, from November 19, 2021 to 
 
 The sharpest crash and the largest loss came from different events. The COVID crash produced the worst single days and broke 99% VaR on 8 of roughly two dozen trading days, while the 2022 decline lost more in total but built up gradually over almost a year, with most days staying within VaR. Daily VaR can therefore appear adequate while losses accumulate, which is why drawdown needs to be monitored alongside it.
 
-## Next Steps
+## Possible Extensions
 
-- Charts: return distribution with VaR thresholds, rolling volatility, backtest exceptions
-- Expected Shortfall and EWMA volatility
+- Expected Shortfall, to measure the average loss beyond VaR
+- EWMA volatility, to make VaR react faster to changing market conditions
+- Christoffersen independence test, to test formally whether exceptions cluster
+- Extending the analysis to a multi-asset portfolio
 
 ## Limitations
 
