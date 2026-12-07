@@ -129,7 +129,7 @@ All ten of the worst days breached the 99% VaR, most by a factor of two to three
 
 ### Maximum drawdown
 
-The largest peak-to-trough decline was **−37.15%**, from November 19, 2021 to November 3, 2022 (241 trading days). The price recovered to its previous peak on June 15, 2023, 394 trading days after the peak. On a $100,000 position, the loss at the trough was $37,149.
+The largest peak-to-trough decline was **−37.15%**, from November 19, 2021 to November 3, 2022 (240 trading days). The price recovered to its previous peak on June 15, 2023, 393 trading days after the peak. On a $100,000 position, the loss at the trough was $37,149.
 
 ![Drawdown from previous peak over time](outputs/drawdown.png)
 
