@@ -108,12 +108,7 @@ def kupiec_test(test_days, exceptions, p):
     lr = -2 * (a - b)
     p_value = round(stats.chi2.sf(lr, 1), 4)
 
-    result = ""
-    if p_value > p:
-        result = "Pass"
-    elif p_value < p:
-        result = "Fail"
-
+    result = "Pass" if p_value > 0.05 else "Fail"
     return round(lr,2), p_value, result
 
 param_95_lr, param_95_p, result_param_95 = kupiec_test(test_days, param_95_count, 0.05)
@@ -173,8 +168,8 @@ print(f'Max Drawdown: {maximum_drawdown:.2%}\n')
 print(f'Peak Date: {peak_date.date()}')
 print(f'Trough Date: {trough_date.date()}')
 print(f'Recovery Date: {recovery_date.date()}\n')
-print(f'Trading Days from Peak to Trough: {len(prices_df.loc[peak_date: trough_date])}')
-print(f'Trading Days from Peak to Recovery: {len(prices_df.loc[peak_date: recovery_date])}\n')
+print(f'Trading Days from Peak to Trough: {len(prices_df.loc[peak_date:trough_date]) - 1}')
+print(f'Trading Days from Peak to Recovery: {len(prices_df.loc[peak_date:recovery_date]) - 1}\n')
 
 def crisis_period(name, start, end):
     crisis_drawdown = (prices_df['close'].loc[start:end]/prices_df['close'].loc[start:end].cummax()) - 1
